@@ -46,3 +46,18 @@ def render_rain(rng, h, w, params):
             intensity=rng.uniform(*params["intensity"]),
         ))
     return total
+
+
+def render_snow(rng, h, w, params):
+    """稀疏白色雪點亮度層 (H,W) 0-255。"""
+    layer = np.zeros((h, w), np.float32)
+    n = int(rng.uniform(*params["density"]) * h * w)
+    ys = rng.integers(0, h, size=n)
+    xs = rng.integers(0, w, size=n)
+    vals = rng.uniform(*params["intensity"], size=n)
+    for y, x, v in zip(ys, xs, vals):
+        r = int(rng.uniform(*params["radius"]))
+        y0, y1 = max(0, y - r), min(h, y + r + 1)
+        x0, x1 = max(0, x - r), min(w, x + r + 1)
+        layer[y0:y1, x0:x1] = np.maximum(layer[y0:y1, x0:x1], v)
+    return np.clip(layer, 0, 255)
