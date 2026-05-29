@@ -45,6 +45,7 @@ def train_one_stage(model, loader, criterion, optimizer, device, epochs,
     epoch_losses = []
     for _ in range(epochs):
         running = 0.0
+        step = -1
         optimizer.zero_grad(set_to_none=True)
         for step, batch in enumerate(loader):
             lr = _lr_at(it, total_iters, warmup_iters, base_lr, min_lr)
@@ -65,5 +66,12 @@ def train_one_stage(model, loader, criterion, optimizer, device, epochs,
                     ema.update(ema_src)
             running += loss.item()
             it += 1
+        # flush 殘餘累積梯度（當 len(loader) 非 accum_steps 整數倍時，避免丟梯度）
+        if step >= 0 and (step + 1) % accum_steps != 0:
+            scaler.step(optimizer)
+            scaler.update()
+            optimizer.zero_grad(set_to_none=True)
+            if ema is not None:
+                ema.update(ema_src)
         epoch_losses.append(running / len(loader))
     return epoch_losses if return_losses else None
