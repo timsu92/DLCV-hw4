@@ -202,7 +202,15 @@ pyrightconfig.json
 pyvenv.cfg
 pip-selfcheck.json
 
+# Exception: allow src/dlcv_hw4/scripts/ (package source code, not venv)
+!src/dlcv_hw4/scripts/
+
 # End of https://www.toptal.com/developers/gitignore/api/git,venv,python,dotenv
 
 ### project ###
 /data
+/results
+*.ckpt
+*.pth
+*.npz
+degradation_stats.json
