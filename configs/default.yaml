@@ -24,14 +24,16 @@ loss:
   w_degmap: 0.05
 train:
   results_root: results
+  # per-GPU batch（雙卡 DDP）依 12GB VRAM（GPU1 另有程序佔用，可用約 9.2GB）實測決定：
+  # 128/bs4=7.4GB、192/bs2=8.2GB、256/bs1=7.3GB；accum 使等效 batch≈16（bs×2卡×accum）
   stages:
-    - {patch: 128, epochs: 120, loss_stage: 1, lr: 0.0002, batch: 8}
-    - {patch: 192, epochs: 60,  loss_stage: 1, lr: 0.0001, batch: 4}
-    - {patch: 256, epochs: 40,  loss_stage: 2, lr: 0.00005, batch: 2}
+    - {patch: 128, epochs: 100, loss_stage: 1, lr: 0.0002,  batch: 4, accum: 2}
+    - {patch: 192, epochs: 50,  loss_stage: 1, lr: 0.0001,  batch: 2, accum: 4}
+    - {patch: 256, epochs: 30,  loss_stage: 2, lr: 0.00005, batch: 1, accum: 8}
   warmup_iters: 500
   min_lr: 0.000001
   ema_decay: 0.999
   amp: true
-  num_workers: 8
+  num_workers: 6
 infer:
   tta: true

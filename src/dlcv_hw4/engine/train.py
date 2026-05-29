@@ -1,6 +1,7 @@
 """訓練核心：單一 stage 迴圈，含 warmup→cosine、AMP、EMA、梯度累積。
 
-多卡由進入點以 DataParallel 包裝後傳入；EMA 對未包裝的核心模型更新（ema_src）。
+多卡由進入點以 DDP 包裝後傳入；EMA 對未包裝的核心模型更新（ema_src）。
+分散式時傳入 DistributedSampler，每 epoch set_epoch 以正確 shuffle。
 """
 import copy
 import math
@@ -31,7 +32,8 @@ class EMA:
 
 def train_one_stage(model, loader, criterion, optimizer, device, epochs,
                     loss_stage, warmup_iters, min_lr, base_lr, amp=True,
-                    ema=None, accum_steps=1, ema_src=None, return_losses=False):
+                    ema=None, accum_steps=1, ema_src=None, sampler=None,
+                    return_losses=False):
     model.train()
     try:
         model.to(device)
@@ -43,7 +45,9 @@ def train_one_stage(model, loader, criterion, optimizer, device, epochs,
     total_iters = epochs * len(loader)
     it = 0
     epoch_losses = []
-    for _ in range(epochs):
+    for epoch in range(epochs):
+        if sampler is not None and hasattr(sampler, "set_epoch"):
+            sampler.set_epoch(epoch)
         running = 0.0
         step = -1
         optimizer.zero_grad(set_to_none=True)
