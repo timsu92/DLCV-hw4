@@ -30,3 +30,15 @@ def evaluate(model, loader, device="cuda"):
         scores += psnr(out, gt) * x.size(0)
         n += x.size(0)
     return scores / max(n, 1)
+
+
+@torch.no_grad()
+def collect_cls_predictions(model, loader, device="cuda"):
+    """回傳 (y_true:list[int], y_pred:list[int])，供 confusion matrix。"""
+    model.eval()
+    y_true, y_pred = [], []
+    for batch in loader:
+        logits = model(batch["degraded"].to(device))["cls_logits"]
+        y_pred.extend(logits.argmax(1).cpu().tolist())
+        y_true.extend(batch["weather"].tolist())
+    return y_true, y_pred
