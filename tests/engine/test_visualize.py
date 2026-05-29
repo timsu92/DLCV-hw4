@@ -1,5 +1,3 @@
-import json
-import numpy as np
 import torch
 from dlcv_hw4.engine.visualize import (
     plot_training_curve, plot_confusion_matrix, save_restoration_grid)
@@ -23,7 +21,9 @@ def test_plot_confusion_matrix(tmp_path):
 
 
 def test_save_restoration_grid(tmp_path):
-    deg = torch.rand(3, 32, 32); res = torch.rand(3, 32, 32); cln = torch.rand(3, 32, 32)
+    deg = torch.rand(3, 32, 32)
+    res = torch.rand(3, 32, 32)
+    cln = torch.rand(3, 32, 32)
     out = tmp_path / "grid.png"
     save_restoration_grid([(deg, res, cln)], str(out))
     assert out.exists()
