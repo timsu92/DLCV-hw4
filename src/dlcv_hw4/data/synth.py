@@ -61,3 +61,17 @@ def render_snow(rng, h, w, params):
         x0, x1 = max(0, x - r), min(w, x + r + 1)
         layer[y0:y1, x0:x1] = np.maximum(layer[y0:y1, x0:x1], v)
     return np.clip(layer, 0, 255)
+
+
+def synthesize(clean, weather, stats, rng):
+    """回傳 (degraded(H,W,3) 0-255, mask(H,W) 0-255)。mask = 加性層亮度。"""
+    s = stats[weather]
+    a, b = sample_ab(rng, s["a"][0], s["a"][1], s["b"][0], s["b"][1])
+    base = apply_photometric(clean, a, b)
+    h, w = clean.shape[:2]
+    if weather == "rain":
+        layer = render_rain(rng, h, w, s["streak"])
+    else:
+        layer = render_snow(rng, h, w, s["flake"])
+    degraded = np.clip(base + layer[..., None], 0.0, 255.0)
+    return degraded, layer
