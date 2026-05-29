@@ -188,6 +188,8 @@ base 採 **Charbonnier**（`√(x²+ε²)`，≈L1 但更平滑，對 PSNR 略�
 
 ## 10. 執行紀錄與產出佈局
 
+**entry-point 設計**：`scripts/train.py`、`engine/validate.py`、`scripts/predict_npz.py`（及對應 CLI）皆以 **config（YAML）+ 命令列參數覆寫** 驅動，方便每次調整超參/訓練方式後直接執行；執行時自動建立 `results/<timestamp>/` 並把所有產出寫入其中。validate / inference 可用 `--run-dir results/<timestamp>` 或 `--ckpt <path>` 指向先前訓練產出。
+
 每次執行於 `results/<timestamp>/` 下保存：
 
 - `config.yaml`（解析後完整超參）
