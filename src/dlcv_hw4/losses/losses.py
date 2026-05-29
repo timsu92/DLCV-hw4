@@ -49,3 +49,31 @@ def msssim_loss(pred, gt):
     # 影像太小 → 單尺度 SSIM
     win = max(3, _odd(min(7, min_side)))
     return 1.0 - ssim(pred, gt, data_range=1.0, win_size=win)
+
+
+class CombinedLoss(nn.Module):
+    """Stage 1：全部損失；Stage 2：只留 Charbonnier（純像素衝 PSNR）。"""
+
+    def __init__(self, w_fft=0.02, w_edge=0.03, w_msssim=0.05, w_cls=0.05, w_degmap=0.05):
+        super().__init__()
+        self.w = dict(fft=w_fft, edge=w_edge, msssim=w_msssim, cls=w_cls, degmap=w_degmap)
+        self.ce = nn.CrossEntropyLoss()
+
+    def forward(self, output, batch, stage):
+        pred, gt = output["out"], batch["clean"]
+        terms = {"charbonnier": charbonnier(pred, gt)}
+        total = terms["charbonnier"]
+        if stage == 1:
+            terms["fft"] = fft_loss(pred, gt)
+            terms["edge"] = edge_loss(pred, gt)
+            terms["msssim"] = msssim_loss(pred, gt)
+            terms["cls"] = self.ce(output["cls_logits"], batch["weather"])
+            mw = batch["map_weight"].view(-1, 1, 1, 1)
+            terms["degmap"] = (F.l1_loss(output["deg_map"], batch["deg_map"],
+                                         reduction="none") * mw).mean()
+            for k in ["fft", "edge", "msssim", "cls", "degmap"]:
+                total = total + self.w[k] * terms[k]
+        else:
+            for k in ["fft", "edge", "msssim", "cls", "degmap"]:
+                terms[k] = 0.0
+        return total, {k: (v.item() if torch.is_tensor(v) else v) for k, v in terms.items()}
