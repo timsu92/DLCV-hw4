@@ -47,3 +47,24 @@ def test_synthetic_branch_gives_full_map_weight(tmp_path):
     item = ds[0]
     assert item["map_weight"] == 1.0
     assert item["weather"] in (0, 1)
+
+
+def test_val_patch_equals_image_size(tmp_path):
+    # 驗證路徑：patch == 影像尺寸（32），train=False，real 分支含 mask。
+    # 過去 _crop 會對 (H,W,1) mask 呼叫 PIL.fromarray 而崩潰。
+    dd, cd, sp = _setup(tmp_path)
+    samples = [("rain", f"rain-{i}.png", f"rain_clean-{i}.png", 0) for i in range(1, 4)]
+    ds = PairedRestorationDataset(dd, cd, samples, sp, patch=32, p_synth=0.0, train=False)
+    item = ds[0]
+    assert item["degraded"].shape == (3, 32, 32)
+    assert item["deg_map"].shape == (1, 32, 32)
+
+
+def test_patch_larger_than_image_resizes(tmp_path):
+    # patch > 影像 → 走 _resize 分支，需對 3-ch 與 1-ch mask 都安全
+    dd, cd, sp = _setup(tmp_path)
+    samples = [("rain", f"rain-{i}.png", f"rain_clean-{i}.png", 0) for i in range(1, 4)]
+    ds = PairedRestorationDataset(dd, cd, samples, sp, patch=48, p_synth=0.0, train=False)
+    item = ds[0]
+    assert item["degraded"].shape == (3, 48, 48)
+    assert item["deg_map"].shape == (1, 48, 48)

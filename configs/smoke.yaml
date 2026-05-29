@@ -1,0 +1,35 @@
+data:
+  root: data/train
+  test_root: data/test/degraded
+  stats: degradation_stats.json
+  val_ratio: 0.05
+  seed: 0
+  p_synth: 0.5
+  real_map_weight: 0.5
+  cross_weather: true
+model:
+  dim: 48
+  num_blocks: [4, 6, 6, 8]
+  num_refinement: 4
+  heads: [1, 2, 4, 8]
+  prompt_len: 5
+  use_freq: true
+  use_photometric: true
+  use_degmap: true
+loss:
+  w_fft: 0.02
+  w_edge: 0.03
+  w_msssim: 0.05
+  w_cls: 0.05
+  w_degmap: 0.05
+train:
+  results_root: results_smoke
+  stages:
+    - {patch: 128, epochs: 1, loss_stage: 1, lr: 0.0002, batch: 4, accum: 2}
+  warmup_iters: 20
+  min_lr: 0.000001
+  ema_decay: 0.999
+  amp: true
+  num_workers: 4
+infer:
+  tta: true

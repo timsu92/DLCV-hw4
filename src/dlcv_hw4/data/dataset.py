@@ -36,13 +36,21 @@ class PairedRestorationDataset(Dataset):
     def __len__(self):
         return len(self.samples)
 
+    @staticmethod
+    def _resize(im, p):
+        """放大到 p×p；對任意通道數安全（含單通道 mask 的 (H,W,1)）。"""
+        if im.ndim == 3 and im.shape[2] == 1:
+            r = np.array(Image.fromarray(im[..., 0].astype(np.uint8)).resize((p, p)),
+                         dtype=np.float32)
+            return r[..., None]
+        return np.array(Image.fromarray(im.astype(np.uint8)).resize((p, p)),
+                        dtype=np.float32)
+
     def _crop(self, *imgs):
         h, w = imgs[0].shape[:2]
         p = self.patch
-        if h <= p or w <= p:
-            imgs = [np.array(Image.fromarray(im.astype(np.uint8)).resize((p, p)),
-                             dtype=np.float32) for im in imgs]
-            return imgs
+        if h < p or w < p:  # 僅當影像「小於」patch 才需放大；相等時走裁切取全圖
+            return [self._resize(im, p) for im in imgs]
         if self.train:
             y = self.rng.integers(0, h - p + 1)
             x = self.rng.integers(0, w - p + 1)
