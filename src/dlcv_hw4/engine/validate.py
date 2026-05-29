@@ -1,5 +1,4 @@
 """驗證迴圈與樣本清單建構。"""
-import os
 import torch
 from .metrics import psnr
 from ..data.split import group_by_scene, scene_level_split

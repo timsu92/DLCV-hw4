@@ -1,9 +1,7 @@
 import os
 import json
-import numpy as np
 import pytest
 import torch
-from PIL import Image
 
 DATA = "data/train"
 
@@ -18,8 +16,10 @@ def test_end_to_end_one_step(tmp_path):
                       "streak": {"density": [0.03, 0.08], "length": [8, 20],
                                  "angle_deg": [0, 15], "n_dir": [1, 3], "intensity": [120, 200]}},
              "snow": {"a": [0.89, 0.07], "b": [0.1, 0.07],
-                      "flake": {"density": [0.01, 0.03], "radius": [1, 2], "intensity": [200, 255]}}}
-    sp = tmp_path / "s.json"; sp.write_text(json.dumps(stats))
+                      "flake": {"density": [0.01, 0.03], "radius": [1, 2],
+                                "intensity": [200, 255]}}}
+    sp = tmp_path / "s.json"
+    sp.write_text(json.dumps(stats))
     samples = [("rain", "rain-1.png", "rain_clean-1.png", 0)]
     ds = PairedRestorationDataset(f"{DATA}/degraded", f"{DATA}/clean", samples,
                                   str(sp), patch=64, p_synth=0.0, train=True)

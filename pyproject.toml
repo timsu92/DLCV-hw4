@@ -38,6 +38,7 @@ explicit = true
 
 [dependency-groups]
 dev = [
+    "flake8>=7.3.0",
     "pytest>=9.0.3",
     "python-pptx>=1.0.2",
 ]
