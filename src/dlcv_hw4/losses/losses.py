@@ -51,17 +51,37 @@ def msssim_loss(pred, gt):
     return 1.0 - ssim(pred, gt, data_range=1.0, win_size=win)
 
 
-class CombinedLoss(nn.Module):
-    """Stage 1：全部損失；Stage 2：只留 Charbonnier（純像素衝 PSNR）。"""
+def weighted_charbonnier(pred, gt, weather, snow_weight, eps=1e-4):
+    """逐樣本 Charbonnier 後按天氣加權平均（雪 ×snow_weight，雨 ×1.0）。
 
-    def __init__(self, w_fft=0.02, w_edge=0.03, w_msssim=0.05, w_cls=0.05, w_degmap=0.05):
+    用「加權平均」而非「加權總和」：保持 loss 尺度穩定（不變動有效 LR），
+    同時讓稀疏的雪梯度相對雨提升 snow_weight 倍，抵銷雨的全圖性梯度主宰。
+    """
+    cb = torch.sqrt((pred - gt) ** 2 + eps ** 2).mean(dim=(1, 2, 3))  # 逐樣本 (B,)
+    w = torch.where(weather == 1, torch.full_like(cb, snow_weight),
+                    torch.ones_like(cb))
+    return (w * cb).sum() / w.sum()
+
+
+class CombinedLoss(nn.Module):
+    """Stage 1：全部損失；Stage 2：只留（加權）Charbonnier（純像素衝 PSNR）。
+
+    snow_weight：雪類別 Charbonnier 加權，抵銷雨的全圖性梯度主宰（見報告 §6）。
+    w_photo：光度頭監督，把 photo_ab 錨定在校正目標 (a, b/255)，抑制過度對比校正。
+    """
+
+    def __init__(self, w_fft=0.02, w_edge=0.03, w_msssim=0.05, w_cls=0.05,
+                 w_degmap=0.05, w_photo=0.0, snow_weight=1.0):
         super().__init__()
-        self.w = dict(fft=w_fft, edge=w_edge, msssim=w_msssim, cls=w_cls, degmap=w_degmap)
+        self.w = dict(fft=w_fft, edge=w_edge, msssim=w_msssim, cls=w_cls,
+                      degmap=w_degmap, photo=w_photo)
+        self.snow_weight = snow_weight
         self.ce = nn.CrossEntropyLoss()
 
     def forward(self, output, batch, stage):
         pred, gt = output["out"], batch["clean"]
-        terms = {"charbonnier": charbonnier(pred, gt)}
+        terms = {"charbonnier": weighted_charbonnier(
+            pred, gt, batch["weather"], self.snow_weight)}
         total = terms["charbonnier"]
         if stage == 1:
             terms["fft"] = fft_loss(pred, gt)
@@ -71,9 +91,16 @@ class CombinedLoss(nn.Module):
             mw = batch["map_weight"].view(-1, 1, 1, 1)
             terms["degmap"] = (F.l1_loss(output["deg_map"], batch["deg_map"],
                                          reduction="none") * mw).mean()
-            for k in ["fft", "edge", "msssim", "cls", "degmap"]:
+            if self.w["photo"] > 0 and "photo_target" in batch:
+                tgt = batch["photo_target"]                       # (B,2)
+                a_pred, b_pred = output["photo_ab"][..., 0], output["photo_ab"][..., 1]
+                terms["photo"] = (F.l1_loss(a_pred, tgt[:, 0:1].expand_as(a_pred))
+                                  + F.l1_loss(b_pred, tgt[:, 1:2].expand_as(b_pred)))
+            else:
+                terms["photo"] = 0.0
+            for k in ["fft", "edge", "msssim", "cls", "degmap", "photo"]:
                 total = total + self.w[k] * terms[k]
         else:
-            for k in ["fft", "edge", "msssim", "cls", "degmap"]:
+            for k in ["fft", "edge", "msssim", "cls", "degmap", "photo"]:
                 terms[k] = 0.0
         return total, {k: (v.item() if torch.is_tensor(v) else v) for k, v in terms.items()}

@@ -38,4 +38,6 @@ def test_train_one_stage_reduces_loss():
     losses = train_one_stage(model, _loader(), crit, opt, device="cpu",
                              epochs=3, loss_stage=2, warmup_iters=2,
                              min_lr=1e-6, base_lr=1e-3, amp=False, return_losses=True)
-    assert losses[-1] < losses[0]
+    # train_one_stage 現回傳逐 epoch 診斷 dict（含逐項損失 + grad_norm）
+    assert losses[-1]["total"] < losses[0]["total"]
+    assert "grad_norm" in losses[-1]

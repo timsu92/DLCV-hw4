@@ -49,14 +49,19 @@ def render_rain(rng, h, w, params):
 
 
 def render_snow(rng, h, w, params):
-    """稀疏白色雪點亮度層 (H,W) 0-255。"""
+    """稀疏白色雪點亮度層 (H,W) 0-255。雙峰半徑：多數小雪點 + 少數大雪花。"""
     layer = np.zeros((h, w), np.float32)
     n = int(rng.uniform(*params["density"]) * h * w)
     ys = rng.integers(0, h, size=n)
     xs = rng.integers(0, w, size=n)
     vals = rng.uniform(*params["intensity"], size=n)
+    large_frac = params.get("large_frac", 0.0)
+    r_large = params.get("radius_large", params["radius"])
     for y, x, v in zip(ys, xs, vals):
-        r = int(rng.uniform(*params["radius"]))
+        if large_frac > 0 and rng.random() < large_frac:
+            r = int(rng.integers(r_large[0], r_large[1] + 1))  # 大雪花
+        else:
+            r = int(rng.integers(params["radius"][0], params["radius"][1] + 1))
         y0, y1 = max(0, y - r), min(h, y + r + 1)
         x0, x1 = max(0, x - r), min(w, x + r + 1)
         layer[y0:y1, x0:x1] = np.maximum(layer[y0:y1, x0:x1], v)

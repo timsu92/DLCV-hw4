@@ -33,7 +33,14 @@ class EMA:
 def train_one_stage(model, loader, criterion, optimizer, device, epochs,
                     loss_stage, warmup_iters, min_lr, base_lr, amp=True,
                     ema=None, accum_steps=1, ema_src=None, sampler=None,
-                    return_losses=False):
+                    return_losses=False, val_every=0, val_hook=None):
+    """訓練單一 stage。
+
+    val_every>0 且提供 val_hook 時，每 val_every epoch（及最後一 epoch）呼叫
+    val_hook(epoch) 做 stage 內驗證；val_hook 須在所有 rank 上一致呼叫並自行處理
+    rank0 工作與 barrier（見 scripts/train.py）。
+    回傳每 epoch 的診斷 dict（逐項損失均值 + grad_norm）。
+    """
     model.train()
     try:
         model.to(device)
@@ -44,11 +51,23 @@ def train_one_stage(model, loader, criterion, optimizer, device, epochs,
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
     total_iters = epochs * len(loader)
     it = 0
-    epoch_losses = []
+    epoch_log = []
+
+    def _step():
+        scaler.unscale_(optimizer)
+        gn = torch.nn.utils.clip_grad_norm_(model.parameters(), 1e9).item()
+        scaler.step(optimizer)
+        scaler.update()
+        optimizer.zero_grad(set_to_none=True)
+        if ema is not None:
+            ema.update(ema_src)
+        return gn
+
     for epoch in range(epochs):
         if sampler is not None and hasattr(sampler, "set_epoch"):
             sampler.set_epoch(epoch)
-        running = 0.0
+        term_sums = {}
+        grad_norms = []
         step = -1
         optimizer.zero_grad(set_to_none=True)
         for step, batch in enumerate(loader):
@@ -60,22 +79,23 @@ def train_one_stage(model, loader, criterion, optimizer, device, epochs,
             with torch.autocast(device_type="cuda" if str(device) != "cpu" else "cpu",
                                 enabled=use_amp):
                 out = model(batch["degraded"])
-                loss, _ = criterion(out, batch, stage=loss_stage)
+                loss, terms = criterion(out, batch, stage=loss_stage)
             scaler.scale(loss / accum_steps).backward()
             if (step + 1) % accum_steps == 0:
-                scaler.step(optimizer)
-                scaler.update()
-                optimizer.zero_grad(set_to_none=True)
-                if ema is not None:
-                    ema.update(ema_src)
-            running += loss.item()
+                grad_norms.append(_step())
+            for k, v in terms.items():
+                term_sums[k] = term_sums.get(k, 0.0) + float(v)
+            term_sums["total"] = term_sums.get("total", 0.0) + loss.item()
             it += 1
         # flush 殘餘累積梯度（當 len(loader) 非 accum_steps 整數倍時，避免丟梯度）
         if step >= 0 and (step + 1) % accum_steps != 0:
-            scaler.step(optimizer)
-            scaler.update()
-            optimizer.zero_grad(set_to_none=True)
-            if ema is not None:
-                ema.update(ema_src)
-        epoch_losses.append(running / len(loader))
-    return epoch_losses if return_losses else None
+            grad_norms.append(_step())
+        n = len(loader)
+        rec = {k: v / n for k, v in term_sums.items()}
+        rec["grad_norm"] = sum(grad_norms) / max(len(grad_norms), 1)
+        epoch_log.append(rec)
+        if val_hook is not None and val_every and (
+                (epoch + 1) % val_every == 0 or epoch + 1 == epochs):
+            val_hook(epoch + 1)
+            model.train()
+    return epoch_log if return_losses else None
