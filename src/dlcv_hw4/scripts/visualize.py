@@ -31,29 +31,30 @@ def main():
     model = PromptIR(**cfg["model"])
     state = torch.load(ckpt, map_location="cpu")
     model.load_state_dict(state["model"] if "model" in state else state)
-    model.to(device)
+    model.to(device).eval()
 
     clean_dir = os.path.join(cfg["data"]["root"], "clean")
     deg_dir = os.path.join(cfg["data"]["root"], "degraded")
     _, val_s = build_samples(clean_dir, cfg["data"]["val_ratio"], cfg["data"]["seed"])
     val_ds = PairedRestorationDataset(deg_dir, clean_dir, val_s, cfg["data"]["stats"],
                                       patch=256, p_synth=0.0, train=False, seed=0)
-    val_loader = DataLoader(val_ds, batch_size=4, num_workers=2)
+    val_loader = DataLoader(val_ds, batch_size=2, num_workers=2)
 
-    yt, yp = collect_cls_predictions(model, val_loader, device)
-    cm = plot_confusion_matrix(yt, yp, ["rain", "snow"],
-                               os.path.join(args.run_dir, "confusion_matrix.png"))
-    print("confusion matrix:\n", cm)
+    with torch.no_grad():
+        yt, yp = collect_cls_predictions(model, val_loader, device)
+        cm = plot_confusion_matrix(yt, yp, ["rain", "snow"],
+                                   os.path.join(args.run_dir, "confusion_matrix.png"))
+        print("confusion matrix:\n", cm)
 
-    triples = []
-    for batch in val_loader:
-        out = model(batch["degraded"].to(device))["out"].cpu()
-        for i in range(batch["degraded"].size(0)):
-            triples.append((batch["degraded"][i], out[i], batch["clean"][i]))
+        triples = []
+        for batch in val_loader:
+            out = model(batch["degraded"].to(device))["out"].cpu()
+            for i in range(batch["degraded"].size(0)):
+                triples.append((batch["degraded"][i], out[i], batch["clean"][i]))
+                if len(triples) >= args.n_samples:
+                    break
             if len(triples) >= args.n_samples:
                 break
-        if len(triples) >= args.n_samples:
-            break
     save_restoration_grid(triples, os.path.join(args.run_dir, "restoration_samples.png"))
     print(f"saved figures to {args.run_dir}")
 
