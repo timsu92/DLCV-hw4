@@ -7,9 +7,11 @@
 import argparse
 import json
 import os
+
+import matplotlib
 import numpy as np
 from PIL import Image
-import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
@@ -28,7 +30,8 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
 
-    stats = json.load(open(args.stats))
+    with open(args.stats) as f:
+        stats = json.load(f)
     rng = np.random.default_rng(args.seed)
     out = args.out or f"results/tune_{args.weather}.png"
     os.makedirs(os.path.dirname(out), exist_ok=True)
