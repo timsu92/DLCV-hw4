@@ -13,6 +13,31 @@ def apply_photometric(clean, a, b):
     return np.clip(a * clean.astype(np.float32) + b, 0.0, 255.0)
 
 
+def _add_streak(alpha, x0, y0, length, angle_deg, width, opacity):
+    """在 alpha 場 (H,W) 上疊一條雨條：沿角度線段，垂直方向高斯柔邊，取 max 合成。
+
+    angle_deg 為離垂直角度（0=正垂直）。就地修改 alpha。
+    """
+    h, w = alpha.shape
+    theta = np.deg2rad(angle_deg)
+    dx, dy = np.sin(theta), np.cos(theta)          # 方向（離垂直）
+    x1, y1 = x0 + dx * length, y0 + dy * length
+    pad = int(width * 2 + 2)
+    xlo = max(0, int(min(x0, x1)) - pad); xhi = min(w, int(max(x0, x1)) + pad)
+    ylo = max(0, int(min(y0, y1)) - pad); yhi = min(h, int(max(y0, y1)) + pad)
+    if xlo >= xhi or ylo >= yhi:
+        return
+    ys, xs = np.mgrid[ylo:yhi, xlo:xhi]
+    vx, vy = x1 - x0, y1 - y0
+    seg2 = vx * vx + vy * vy + 1e-6
+    t = np.clip(((xs - x0) * vx + (ys - y0) * vy) / seg2, 0.0, 1.0)
+    px, py = x0 + t * vx, y0 + t * vy
+    dist2 = (xs - px) ** 2 + (ys - py) ** 2
+    a = opacity * np.exp(-dist2 / (2.0 * (width / 2.0) ** 2))
+    sub = alpha[ylo:yhi, xlo:xhi]
+    np.maximum(sub, a, out=sub)
+
+
 def render_rain_layer(rng, h, w, density, length, angle_deg, intensity):
     """產生單一方向的雨條亮度層 (H,W) 0-255。用稀疏點 + 方向性運動模糊。"""
     n = max(1, int(density * h * w / max(length, 1)))
