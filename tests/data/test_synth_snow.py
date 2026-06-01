@@ -29,3 +29,12 @@ def test_render_snow_sparse_layer_alpha():
     assert 0.0 <= alpha.min() and alpha.max() <= _SNOW_P["opacity"] + 1e-6
     assert (alpha > 0.2).mean() < 0.3   # 稀疏
     assert alpha.max() > 0.0            # 有雪
+
+
+def test_add_flake_aspect_makes_vertical_ellipse():
+    alpha = np.zeros((61, 61), np.float32)
+    _add_flake(alpha, cy=30, cx=30, radius=4.0, opacity=1.0, softness=0.5, aspect=2.0)
+    # aspect=2 垂直拉長：通過中心的「列」延伸 > 「行」延伸
+    v_extent = (alpha[:, 30] > 0.3).sum()
+    h_extent = (alpha[30, :] > 0.3).sum()
+    assert v_extent > h_extent + 2

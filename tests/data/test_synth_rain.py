@@ -44,3 +44,20 @@ def test_render_rain_denser_with_higher_density():
     _, a_lo = render_rain(np.random.default_rng(3), 128, 128, p_lo)
     _, a_hi = render_rain(np.random.default_rng(3), 128, 128, p_hi)
     assert (a_hi > 0.3).mean() > (a_lo > 0.3).mean()
+
+
+def test_add_streak_softness_widens_profile():
+    sharp = np.zeros((64, 64), np.float32)
+    soft = np.zeros((64, 64), np.float32)
+    _add_streak(sharp, x0=32, y0=10, length=40, angle_deg=0, width=2.0, opacity=1.0, softness=0.0)
+    _add_streak(soft, x0=32, y0=10, length=40, angle_deg=0, width=2.0, opacity=1.0, softness=3.0)
+    # 同 width，softness 大 → 垂直剖面更寬（羽化）
+    assert (soft[30, :] > 0.1).sum() > (sharp[30, :] > 0.1).sum()
+
+
+def test_render_rain_reaches_top_and_bottom_edges():
+    # 起點外擴：高密度下雨條應觸及上下邊緣（無固定無雨帶）
+    p = dict(_RAIN_P, density=1.5, softness=1.0)
+    _, alpha = render_rain(np.random.default_rng(0), 96, 96, p)
+    assert alpha[0, :].max() > 0.0
+    assert alpha[-1, :].max() > 0.0
