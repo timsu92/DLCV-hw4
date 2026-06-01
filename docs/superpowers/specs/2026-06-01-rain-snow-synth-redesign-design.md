@@ -51,7 +51,7 @@
 
 **介面不變**：`synthesize(clean, weather, stats, rng) → (degraded, mask)` 簽章不變，
 `stats` 仍為載入的 `degradation_stats.json`（內含新參數），故 `dataset.py` 無需改動；
-`mask` 回傳 `α·layer`（半透明退化層亮度，語意與原 deg_map 監督一致）。
+`mask` 回傳 `degraded − base` 的灰階加性殘差（與真實分支 `dataset.py` 的 deg_map 定義一致）。
 
 ---
 
@@ -61,7 +61,7 @@
 base      = apply_photometric(clean, a, b)        # 全域輕抬亮/降對比
 layer, α  = render_rain / render_snow(...)        # 亮度層(近白) + 每像素 alpha
 degraded  = (1 − α)·base + α·layer                # alpha-over，半透明
-mask      = α · layer                             # 供 deg_map 輔助監督
+mask      = degraded − base（灰階加性殘差）       # 供 deg_map 輔助監督，與真實分支 dataset.py 一致
 ```
 - `layer`：雨條/雪花顏色，近白（可微調亮度/色溫）。
 - `α`：每像素不透明度 ∈ [0,1]，0=純背景、1=純白；多筆退化取 α 最大值疊合。
