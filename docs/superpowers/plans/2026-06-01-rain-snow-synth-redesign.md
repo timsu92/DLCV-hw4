@@ -209,11 +209,11 @@ _SNOW_P = {"density": [0.004, 0.008], "radius_small": [0.8, 2.0],
 def test_add_flake_is_round_not_square():
     alpha = np.zeros((41, 41), np.float32)
     _add_flake(alpha, cy=20, cx=20, radius=6.0, opacity=1.0, softness=0.5)
-    # 圓形：軸上 (距心 d) 的 alpha 應 > 對角 (距心 d) 的 alpha（方塊則相等）
-    d = 6
-    axis = alpha[20, 20 + d]
-    diag = alpha[20 + int(d / np.sqrt(2)), 20 + int(d / np.sqrt(2))]
-    assert axis > diag + 1e-3
+    # 圓形沿距離單調遞減：軸上距心 r 的點應比對角距心 r*sqrt2（更遠）的點亮；
+    # 方塊則角落仍在框內、不會更暗。
+    axis = alpha[20, 26]      # 距心 6
+    corner = alpha[26, 26]    # 距心 6*sqrt2 ≈ 8.49（更遠）
+    assert axis > corner + 1e-3
 
 
 def test_add_flake_alpha_range():
@@ -395,8 +395,9 @@ def test_synthesize_rain_photometric_lifts_dark():
     rng = np.random.default_rng(5)
     clean = np.full((32, 32, 3), 0.0, np.float32)           # 純黑底
     degraded, _ = synthesize(clean, "rain", STATS, rng)
-    # a*0+b=20 → 非雨處底色被抬到約 20
-    assert 15 < np.median(degraded) < 60
+    # a*0+b=20 → 非雨處底色被抬到約 20。雨條密集會主導 median，
+    # 故用低百分位（非雨條的暗像素）檢查光度底，不受雨條覆蓋率影響。
+    assert 15 < np.percentile(degraded, 5) < 35
 ```
 
 - [ ] **Step 2: 跑測試確認失敗**
@@ -451,15 +452,30 @@ STATS = {
 }
 ```
 
+- [ ] **Step 5b: 遷移 `dataset.py` 讀取新 photometric 結構**
+
+`src/dlcv_hw4/data/dataset.py` 也直接讀舊 stats（不只 `synthesize`）。第 83 行與第 88-89 行用 `self.stats[w]["a"][0]` / `["b"][0]`（舊頂層 list）。改為讀新的 per-weather `photometric` 純量，與 `synthesize` 同一真相來源：
+
+第 83 行：
+```python
+            a, b = self.stats[weather_str]["photometric"]["a"], self.stats[weather_str]["photometric"]["b"]
+```
+第 88-89 行：
+```python
+        photo_target = (self.stats[final_weather]["photometric"]["a"],
+                        self.stats[final_weather]["photometric"]["b"] / 255.0)
+```
+（去掉 `[0]` list 索引，因新值為純量。語意：deg_map 估計與光度頭監督目標都改用合成所用的 photometric，B 調參後即反映真實光度。）
+
 - [ ] **Step 6: 全資料層測試**
 
 Run: `python -m pytest tests/data/ -q`
-Expected: PASS（含 `test_dataset.py` 的 `p_synth=1.0` 分支，確認 `dataset.py` 透過 `synthesize` 仍正常）
+Expected: PASS（含 `test_dataset.py` 真實分支 p_synth=0 走第 83/88 行新結構、及 p_synth=1.0 走 `synthesize`）
 
 - [ ] **Step 7: Commit**
 
 ```bash
-git add src/dlcv_hw4/data/synth.py tests/data/test_synth_compose.py tests/data/test_dataset.py
+git add src/dlcv_hw4/data/synth.py src/dlcv_hw4/data/dataset.py tests/data/test_synth_compose.py tests/data/test_dataset.py
 git commit -m "feat(synth): alpha-over compositing + per-weather param structure"
 ```
 
