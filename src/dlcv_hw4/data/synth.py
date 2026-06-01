@@ -89,14 +89,21 @@ def render_snow(rng, h, w, params):
 
 
 def synthesize(clean, weather, stats, rng):
-    """回傳 (degraded(H,W,3) 0-255, mask(H,W) 0-255)。mask = 加性層亮度。"""
+    """回傳 (degraded(H,W,3) 0-255, mask(H,W))。
+
+    base = a*clean+b（光度層）；render 回傳 (layer 近白, alpha)；
+    degraded = (1-alpha)*base + alpha*layer（alpha-over 半透明）；mask = alpha*layer。
+    """
     s = stats[weather]
-    a, b = sample_ab(rng, s["a"][0], s["a"][1], s["b"][0], s["b"][1])
-    base = apply_photometric(clean, a, b)
+    pm = s["photometric"]
+    base = apply_photometric(clean, pm["a"], pm["b"])
     h, w = clean.shape[:2]
     if weather == "rain":
-        layer = render_rain(rng, h, w, s["streak"])
+        layer, alpha = render_rain(rng, h, w, s["streak"])
     else:
-        layer = render_snow(rng, h, w, s["flake"])
-    degraded = np.clip(base + layer[..., None], 0.0, 255.0)
-    return degraded, layer
+        layer, alpha = render_snow(rng, h, w, s["flake"])
+    a3 = alpha[..., None]
+    lay3 = layer[..., None]
+    degraded = np.clip((1.0 - a3) * base + a3 * lay3, 0.0, 255.0).astype(np.float32)
+    mask = (alpha * layer).astype(np.float32)
+    return degraded, mask

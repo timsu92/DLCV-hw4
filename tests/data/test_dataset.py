@@ -5,11 +5,15 @@ from PIL import Image
 from dlcv_hw4.data.dataset import PairedRestorationDataset
 
 STATS = {
-    "rain": {"a": [0.84, 0.14], "b": [73, 34],
-             "streak": {"density": [0.03, 0.08], "length": [8, 20],
-                        "angle_deg": [0, 15], "n_dir": [1, 3], "intensity": [120, 200]}},
-    "snow": {"a": [0.89, 0.07], "b": [27, 18],
-             "flake": {"density": [0.01, 0.03], "radius": [1, 2], "intensity": [200, 255]}},
+    "rain": {"photometric": {"a": 0.85, "b": 20.0},
+             "streak": {"n_dir": [1, 2], "angle_deg": 15, "density": 0.6,
+                        "len_min": 40, "len_max": 120, "width": 5.0,
+                        "opacity": 0.7, "brightness": 240.0,
+                        "len_jitter": 0.2, "bright_jitter": 0.1}},
+    "snow": {"photometric": {"a": 1.0, "b": 8.0},
+             "flake": {"density": [0.004, 0.008], "radius_small": [0.8, 2.0],
+                       "radius_large": [3.0, 4.0], "large_frac": 0.08,
+                       "opacity": 0.5, "brightness": 245.0, "softness": 0.5}},
 }
 
 
