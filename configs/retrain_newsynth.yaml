@@ -1,0 +1,46 @@
+data:
+  root: data/train
+  test_root: data/test/degraded
+  stats: degradation_stats.json
+  val_ratio: 0.05
+  seed: 0
+  p_synth: 0.5            # 全域預設（stage 可覆寫）
+  real_map_weight: 0.5
+  cross_weather: true
+model:
+  dim: 48                 # v4：維持 dim=48（與 v2 乾淨對比，純驗證新合成效果）
+  num_blocks: [4, 6, 6, 8]
+  num_refinement: 4
+  heads: [1, 2, 4, 8]
+  prompt_len: 5
+  use_freq: true
+  use_photometric: true
+  use_degmap: true
+loss:
+  w_fft: 0.02
+  w_edge: 0.03
+  w_msssim: 0.05
+  w_cls: 0.05
+  w_degmap: 0.05
+  w_photo: 0.05           # C：光度頭監督
+  snow_weight: 3.0        # B：雪類別 Charbonnier 加權
+train:
+  results_root: results
+  val_every: 10           # 每 10 epoch 逐天氣驗證
+  ckpt_every: 5           # 每 5 epoch 存 stageN_latest.ckpt（輕量 EMA，不含驗證）
+  # batch 依 VRAM 實測（dim=48，雙 3080Ti 乾淨，free≈11.5GB）：
+  #   stage0 bs6=10263MiB 但 6 不整除 eff16/2=8 → 維持 4×2
+  #   stage1 bs2=7814MiB（v2 救火值 bs1 解除） → 2×4
+  #   stage2 bs2 OOM，強制 bs1 → 1×8
+  # 等效 batch 全程維持 16（與 v2/v3 一致，變因只有合成）。
+  stages:
+    - {patch: 128, epochs: 100, loss_stage: 1, lr: 0.0002,  batch: 4, accum: 2, p_synth: 0.5}
+    - {patch: 192, epochs: 50,  loss_stage: 1, lr: 0.0001,  batch: 2, accum: 4, p_synth: 0.5}
+    - {patch: 256, epochs: 100, loss_stage: 2, lr: 0.00005, batch: 1, accum: 8, p_synth: 0.0}
+  warmup_iters: 500
+  min_lr: 0.000001
+  ema_decay: 0.999
+  amp: true
+  num_workers: 6
+infer:
+  tta: true

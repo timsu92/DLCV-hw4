@@ -90,6 +90,7 @@ def main():
                 history = json.load(f)
 
     val_every = cfg["train"].get("val_every", 0)
+    ckpt_every = cfg["train"].get("ckpt_every", 0)
     val_loader = None
     if is_main:
         val_ds = PairedRestorationDataset(
@@ -119,6 +120,13 @@ def main():
                      "val_curve": []}
         history["stages"].append(stage_rec)  # 先掛上，val_hook 即時續寫
 
+        def ckpt_hook(ep, _si=si):
+            if is_main:
+                torch.save({"model": ema.shadow.state_dict(), "psnr": best},
+                           os.path.join(run_dir, f"stage{_si}_latest.ckpt"))
+            if distributed:
+                dist.barrier()
+
         def val_hook(ep, _si=si, _rec=stage_rec):
             nonlocal best
             if is_main:
@@ -145,7 +153,8 @@ def main():
             warmup_iters=cfg["train"]["warmup_iters"], min_lr=cfg["train"]["min_lr"],
             base_lr=stage["lr"], amp=cfg["train"]["amp"], ema=ema,
             accum_steps=accum, ema_src=core, sampler=sampler, return_losses=True,
-            val_every=val_every, val_hook=val_hook)
+            val_every=val_every, val_hook=val_hook,
+            ckpt_every=ckpt_every, ckpt_hook=ckpt_hook)
 
         if is_main:
             stage_rec["epoch_log"] = losses
