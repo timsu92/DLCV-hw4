@@ -14,17 +14,16 @@ uv sync
 
 ## Usage
 
-```bash
-# 1) 校正退化統計（產生 degradation_stats.json）
-uv run python -m dlcv_hw4.scripts.calibrate_degradation --limit 1600
+退化合成參數 `degradation_stats.json` 由 `scripts/tune_synth.py` 目視校準後 commit 於 repo（非自動產生）。檢視真實 vs 合成對照：`uv run python -m dlcv_hw4.scripts.tune_synth --weather rain`。
 
-# 2) 訓練（自動使用所有可見 GPU，DataParallel）
+```bash
+# 1) 訓練（自動使用所有可見 GPU）
 uv run python -m dlcv_hw4.scripts.train --config configs/default.yaml
 
-# 3) 產生繳交檔 pred.npz
+# 2) 產生繳交檔 pred.npz
 uv run python -m dlcv_hw4.scripts.predict_npz --ckpt results/<timestamp>/best.ckpt --out pred.npz
 
-# 4) Report 視覺化（training curve / confusion matrix / 還原樣例）
+# 3) Report 視覺化（training curve / confusion matrix / 還原樣例）
 uv run python -m dlcv_hw4.scripts.visualize --run-dir results/<timestamp>
 ```
 

@@ -1,7 +1,5 @@
 {
   "rain": {
-    "a": [0.8447, 0.1317],
-    "b": [73.32, 32.35],
     "photometric": {"a": 1.4, "b": -17.0},
     "streak": {"n_dir": [1, 2], "angle_deg": 13, "density": 1.2,
                "len_min": 40, "len_max": 100, "width": 0.5,
@@ -9,8 +7,6 @@
                "len_jitter": 0.3, "bright_jitter": 0.88}
   },
   "snow": {
-    "a": [0.8910, 0.0790],
-    "b": [25.64, 18.57],
     "photometric": {"a": 1.0, "b": 8.0},
     "flake": {"density": [0.0088, 0.0154], "radius_small": [0.6, 1.5],
               "radius_large": [2.5, 3.5], "large_frac": 0.08,
