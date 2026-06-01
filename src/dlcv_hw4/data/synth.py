@@ -38,39 +38,27 @@ def _add_streak(alpha, x0, y0, length, angle_deg, width, opacity):
     np.maximum(sub, a, out=sub)
 
 
-def render_rain_layer(rng, h, w, density, length, angle_deg, intensity):
-    """產生單一方向的雨條亮度層 (H,W) 0-255。用稀疏點 + 方向性運動模糊。"""
-    n = max(1, int(density * h * w / max(length, 1)))
-    seeds = np.zeros((h, w), np.float32)
-    ys = rng.integers(0, h, size=n)
-    xs = rng.integers(0, w, size=n)
-    seeds[ys, xs] = rng.uniform(0.6, 1.0, size=n) * intensity
-    # 沿角度方向做運動模糊（角度離垂直 angle_deg）
-    theta = np.deg2rad(angle_deg)
-    dx, dy = np.sin(theta), np.cos(theta)
-    layer = np.zeros_like(seeds)
-    for t in range(length):
-        shift_y = int(round(dy * t))
-        shift_x = int(round(dx * t))
-        layer += np.roll(np.roll(seeds, shift_y, axis=0), shift_x, axis=1) * (1 - t / length)
-    return np.clip(layer, 0, 255)
-
-
 def render_rain(rng, h, w, params):
-    """合成 1–3 方向雨條，回傳 (H,W) 亮度層。params: dict of ranges。"""
+    """R1 顯式平行雨條。回傳 (layer(H,W) 近白亮度, alpha(H,W) 0-1)。
+
+    同圖共用固定 width（粗細一致）；多方向各畫 density 決定數量的長線段。
+    """
+    alpha = np.zeros((h, w), np.float32)
     n_dir = int(rng.integers(params["n_dir"][0], params["n_dir"][1] + 1))
-    total = np.zeros((h, w), np.float32)
+    width = float(params["width"])                         # 同圖固定粗細
+    n = max(1, int(params["density"] * h * w / max(params["len_max"], 1)))
+    lj = params.get("len_jitter", 0.0)
+    bj = params.get("bright_jitter", 0.0)
     for _ in range(n_dir):
-        angle = float(rng.uniform(-params["angle_deg"][1], params["angle_deg"][1]))
-        angle = float(np.clip(angle, -15, 15))  # 物理先驗：離垂直 <=15
-        total = np.maximum(total, render_rain_layer(
-            rng, h, w,
-            density=rng.uniform(*params["density"]),
-            length=int(rng.uniform(*params["length"])),
-            angle_deg=angle,
-            intensity=rng.uniform(*params["intensity"]),
-        ))
-    return total
+        angle = float(np.clip(rng.uniform(-params["angle_deg"], params["angle_deg"]), -15, 15))
+        for _ in range(n):
+            x0 = rng.uniform(0, w)
+            y0 = rng.uniform(0, h)
+            length = rng.uniform(params["len_min"], params["len_max"]) * (1.0 - lj * rng.random())
+            opacity = params["opacity"] * (1.0 - bj * rng.random())
+            _add_streak(alpha, x0, y0, length, angle, width, opacity)
+    layer = np.full((h, w), float(params["brightness"]), np.float32)
+    return layer, alpha
 
 
 def render_snow(rng, h, w, params):
