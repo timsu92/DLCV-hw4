@@ -1,22 +1,31 @@
 import numpy as np
-from dlcv_hw4.data.synth import render_snow
+from dlcv_hw4.data.synth import _add_flake, render_snow
+
+_SNOW_P = {"density": [0.004, 0.008], "radius_small": [0.8, 2.0],
+           "radius_large": [3.0, 4.0], "large_frac": 0.08,
+           "opacity": 0.5, "brightness": 245.0, "softness": 0.5}
 
 
-def test_snow_is_sparse_bright():
-    rng = np.random.default_rng(0)
-    params = {"density": [0.005, 0.01], "radius": [1, 2], "intensity": [200, 255]}
-    layer = render_snow(rng, h=64, w=64, params=params)
-    assert layer.shape == (64, 64)
-    # 稀疏：高亮像素佔比低
-    assert (layer > 100).mean() < 0.2
-    assert layer.max() > 150  # 有明亮雪點
+def test_add_flake_is_round_not_square():
+    alpha = np.zeros((41, 41), np.float32)
+    _add_flake(alpha, cy=20, cx=20, radius=6.0, opacity=1.0, softness=0.5)
+    # 圓形沿距離單調遞減：軸上距心 r 的點應比對角距心 r*sqrt2（更遠）的點亮；
+    # 方塊則角落仍在框內、不會更暗。
+    axis = alpha[20, 26]      # 距心 6
+    corner = alpha[26, 26]    # 距心 6*sqrt2 ≈ 8.49（更遠）
+    assert axis > corner + 1e-3
 
 
-def test_snow_bimodal_large_flakes_cover_more():
-    """large_frac>0 的大雪花應比純小雪點覆蓋更多像素（雙峰半徑生效）。"""
-    small = {"density": [0.01, 0.01], "radius": [1, 1], "intensity": [255, 255]}
-    big = {"density": [0.01, 0.01], "radius": [1, 1], "intensity": [255, 255],
-           "radius_large": [4, 5], "large_frac": 1.0}
-    ls = render_snow(np.random.default_rng(1), 64, 64, small)
-    lb = render_snow(np.random.default_rng(1), 64, 64, big)
-    assert (lb > 100).mean() > (ls > 100).mean()
+def test_add_flake_alpha_range():
+    alpha = np.zeros((21, 21), np.float32)
+    _add_flake(alpha, cy=10, cx=10, radius=3.0, opacity=0.5, softness=0.5)
+    assert 0.0 <= alpha.min() and alpha.max() <= 0.5 + 1e-6
+    assert alpha[10, 10] > 0.4    # 心最亮
+
+
+def test_render_snow_sparse_layer_alpha():
+    layer, alpha = render_snow(np.random.default_rng(0), 64, 64, _SNOW_P)
+    assert layer.shape == (64, 64) and alpha.shape == (64, 64)
+    assert 0.0 <= alpha.min() and alpha.max() <= _SNOW_P["opacity"] + 1e-6
+    assert (alpha > 0.2).mean() < 0.3   # 稀疏
+    assert alpha.max() > 0.0            # 有雪
