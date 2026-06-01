@@ -92,7 +92,7 @@ def synthesize(clean, weather, stats, rng):
     """回傳 (degraded(H,W,3) 0-255, mask(H,W))。
 
     base = a*clean+b（光度層）；render 回傳 (layer 近白, alpha)；
-    degraded = (1-alpha)*base + alpha*layer（alpha-over 半透明）；mask = alpha*layer。
+    degraded = (1-alpha)*base + alpha*layer（alpha-over 半透明）；mask = degraded−base 的灰階加性殘差（與真實分支 dataset.py 一致）。
     """
     s = stats[weather]
     pm = s["photometric"]
@@ -105,5 +105,5 @@ def synthesize(clean, weather, stats, rng):
     a3 = alpha[..., None]
     lay3 = layer[..., None]
     degraded = np.clip((1.0 - a3) * base + a3 * lay3, 0.0, 255.0).astype(np.float32)
-    mask = (alpha * layer).astype(np.float32)
+    mask = np.clip(degraded.mean(2) - base.mean(2), 0.0, 255.0).astype(np.float32)
     return degraded, mask
