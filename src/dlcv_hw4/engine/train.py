@@ -33,12 +33,14 @@ class EMA:
 def train_one_stage(model, loader, criterion, optimizer, device, epochs,
                     loss_stage, warmup_iters, min_lr, base_lr, amp=True,
                     ema=None, accum_steps=1, ema_src=None, sampler=None,
-                    return_losses=False, val_every=0, val_hook=None):
+                    return_losses=False, val_every=0, val_hook=None,
+                    ckpt_every=0, ckpt_hook=None):
     """訓練單一 stage。
 
     val_every>0 且提供 val_hook 時，每 val_every epoch（及最後一 epoch）呼叫
     val_hook(epoch) 做 stage 內驗證；val_hook 須在所有 rank 上一致呼叫並自行處理
     rank0 工作與 barrier（見 scripts/train.py）。
+    ckpt_every>0 且提供 ckpt_hook 時，每 ckpt_every epoch 輕量存檔（純 EMA，不含驗證）。
     回傳每 epoch 的診斷 dict（逐項損失均值 + grad_norm）。
     """
     model.train()
@@ -94,6 +96,8 @@ def train_one_stage(model, loader, criterion, optimizer, device, epochs,
         rec = {k: v / n for k, v in term_sums.items()}
         rec["grad_norm"] = sum(grad_norms) / max(len(grad_norms), 1)
         epoch_log.append(rec)
+        if ckpt_hook is not None and ckpt_every and (epoch + 1) % ckpt_every == 0:
+            ckpt_hook(epoch + 1)
         if val_hook is not None and val_every and (
                 (epoch + 1) % val_every == 0 or epoch + 1 == epochs):
             val_hook(epoch + 1)

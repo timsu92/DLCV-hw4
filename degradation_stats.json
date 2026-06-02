@@ -1,63 +1,15 @@
 {
   "rain": {
-    "a": [
-      0.8447419948625988,
-      0.13173838767061646
-    ],
-    "b": [
-      73.3242026269224,
-      32.349134457857076
-    ],
-    "streak": {
-      "density": [
-        0.03,
-        0.08
-      ],
-      "length": [
-        8,
-        20
-      ],
-      "angle_deg": [
-        0,
-        15
-      ],
-      "n_dir": [
-        1,
-        3
-      ],
-      "intensity": [
-        120,
-        200
-      ]
-    }
+    "photometric": {"a": 1.4, "b": -17.0},
+    "streak": {"n_dir": [1, 2], "angle_deg": 13, "density": 1.2,
+               "len_min": 40, "len_max": 100, "width": 0.5,
+               "opacity": 0.7, "brightness": 255.0, "softness": 1.3,
+               "len_jitter": 0.3, "bright_jitter": 0.88}
   },
   "snow": {
-    "a": [
-      0.8910096164089053,
-      0.0789794701564725
-    ],
-    "b": [
-      25.640764110364817,
-      18.57021000020618
-    ],
-    "flake": {
-      "density": [
-        0.008,
-        0.02
-      ],
-      "radius": [
-        1,
-        2
-      ],
-      "intensity": [
-        200,
-        255
-      ],
-      "radius_large": [
-        3,
-        5
-      ],
-      "large_frac": 0.12
-    }
+    "photometric": {"a": 1.0, "b": 8.0},
+    "flake": {"density": [0.0088, 0.0154], "radius_small": [0.6, 1.5],
+              "radius_large": [2.5, 3.5], "large_frac": 0.08,
+              "opacity": 0.5, "brightness": 245.0, "softness": 0.1, "aspect": 1.6}
   }
 }

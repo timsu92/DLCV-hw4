@@ -80,13 +80,13 @@ class PairedRestorationDataset(Dataset):
             final_weather = weather
         else:
             degraded = _load(os.path.join(self.dd, deg_fn))
-            a, b = self.stats[weather_str]["a"][0], self.stats[weather_str]["b"][0]
+            a, b = self.stats[weather_str]["photometric"]["a"], self.stats[weather_str]["photometric"]["b"]
             mask = np.clip(degraded.mean(2) - (a * clean.mean(2) + b), 0, 255)
             map_weight = self.real_map_weight
             final_weather = weather_str
         # 光度頭監督目標：反轉 degraded=a·clean+b 的 (a, b/255)（逐天氣校正均值）
-        photo_target = (self.stats[final_weather]["a"][0],
-                        self.stats[final_weather]["b"][0] / 255.0)
+        photo_target = (self.stats[final_weather]["photometric"]["a"],
+                        self.stats[final_weather]["photometric"]["b"] / 255.0)
 
         clean, degraded, mask = self._crop(clean, degraded, mask[..., None])
         mask = mask[..., 0] if mask.ndim == 3 else mask

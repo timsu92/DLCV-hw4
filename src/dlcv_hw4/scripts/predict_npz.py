@@ -20,6 +20,8 @@ def restore_to_npz(model, test_dir, out_path, device="cuda", tta=True):
         img = np.asarray(Image.open(os.path.join(test_dir, fn)).convert("RGB"))
         x = torch.from_numpy(img.copy()).float().permute(2, 0, 1)[None] / 255.0
         x = x.to(device)
+        # 4-view 翻轉 TTA：val 實驗證明天氣分流 x8 旋轉視圖對雪反而略降（轉置為 OOD），
+        # 故維持純翻轉的 self-ensemble（見 bench_tta.py / docs §7）。
         out = tta_forward(model, x) if tta else model(x)["out"]
         arr = (out[0].clamp(0, 1) * 255.0).round().byte().cpu().numpy()  # (3,H,W)
         result[fn] = arr

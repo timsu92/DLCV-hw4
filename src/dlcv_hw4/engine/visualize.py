@@ -6,12 +6,18 @@ import numpy as np  # noqa: E402
 
 
 def plot_training_curve(history, out_path):
-    """history: {'stages':[{'epoch_losses':[...], 'val_psnr':float}, ...]}。"""
+    """history: {'stages':[{'epoch_log':[...], 'val_curve':[{'epoch':int,'psnr':float},...]}]}"""
     losses, boundaries, psnrs = [], [], []
     for st in history["stages"]:
-        losses.extend(st["epoch_losses"])
+        epoch_log = st.get("epoch_log", st.get("epoch_losses", []))
+        epoch_losses = [e["total"] if isinstance(e, dict) else e for e in epoch_log]
+        offset = len(losses)
+        losses.extend(epoch_losses)
         boundaries.append(len(losses))
-        psnrs.append((len(losses) - 1, st["val_psnr"]))
+        for pt in st.get("val_curve", []):
+            psnrs.append((offset + pt["epoch"] - 1, pt["psnr"]))
+        if not st.get("val_curve") and "val_psnr" in st:
+            psnrs.append((len(losses) - 1, st["val_psnr"]))
     fig, ax1 = plt.subplots(figsize=(8, 5))
     ax1.plot(range(len(losses)), losses, "b-", label="train loss")
     ax1.set_xlabel("epoch")
