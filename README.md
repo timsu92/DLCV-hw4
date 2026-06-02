@@ -1,34 +1,48 @@
-# DLCV HW4 — PromptIR Rain/Snow Restoration
+# NYCU Computer Vision 2026 HW4
+
+- Student ID: 314551101
+- Name: 蘇胤翔
 
 ## Introduction
 
-單一 PromptIR-based 盲模型，同時還原雨/雪退化影像。在 PromptIR (Restormer-based 4-level UNet + prompt blocks) 之上疊加：頻率感知 block、全域光度校正 head、prompt 雨/雪輔助監督、退化圖預測輔助頭；資料端以校正式跨天氣物理增強（將雪加到雨場景、雨加到雪場景），訓練採漸進解析度 + 兩階段（多損失→純 Charbonnier）+ DataParallel/AMP/EMA，推論用翻轉 TTA 與 ensemble。
+This project tackles **blind image restoration** for rain and snow degradations, based on the [PromptIR](https://arxiv.org/abs/2306.13090) architecture extended with several task-specific improvements.
+
+### Architecture
+
+The model is a 4-stage UNet (channel dims 48 → 96 → 192 → 384) with the following additions:
+
+- **Prompt Blocks** — lightweight learnable prompts injected at each decoder stage, enabling the model to adapt its restoration strategy per degradation type (rain vs. snow) without explicit labels at inference time.
+- **PhotometricHead** — a shallow CNN that predicts per-channel affine parameters (a, b) at the input, pre-correcting the global brightness/contrast shift introduced by rain/snow haze before the main UNet processes the image.
+- **FrequencyBlock** — operates in the FFT domain at the bottleneck to suppress structured frequency artifacts (e.g., rain streaks) that are difficult to remove purely in the spatial domain.
+- **DegradationMapHead** — predicts a spatial degradation intensity map at the output, used as an auxiliary supervision signal to guide the network toward heavier-degraded regions.
+
+### Training Strategy
+
+- **Multi-component loss**: Charbonnier (pixel) + FFT (frequency) + Sobel edge + MS-SSIM (perceptual) + classification + degradation map auxiliary losses.
+- **Progressive patch training**: three stages with patch sizes 128 → 192 → 256 and decreasing learning rate, allowing early stages to learn coarse structure and later stages to refine fine-grained details.
+- **Synthetic augmentation**: 50% of training batches use procedurally synthesized rain/snow (`p_synth=0.5`) to expand scene diversity, blended with real paired data via a photometric corruption model.
+- **Test-Time Augmentation (TTA)**: predictions are averaged over horizontal flips and rotations to stabilize output quality.
 
 ## Environment Setup
 
 ```bash
-uv sync
+uv sync --locked
 ```
-
-需要 NVIDIA GPU（CUDA 12.8 wheels）。測試可在 CPU 跑：`uv run pytest`。
 
 ## Usage
 
-退化合成參數 `degradation_stats.json` 由 `scripts/tune_synth.py` 目視校準後 commit 於 repo（非自動產生）。檢視真實 vs 合成對照：`uv run python -m dlcv_hw4.scripts.tune_synth --weather rain`。
+### Training
 
 ```bash
-# 1) 訓練（自動使用所有可見 GPU）
 uv run python -m dlcv_hw4.scripts.train --config configs/default.yaml
+```
 
-# 2) 產生繳交檔 pred.npz
-uv run python -m dlcv_hw4.scripts.predict_npz --ckpt results/<timestamp>/best.ckpt --out pred.npz
+### Inference
 
-# 3) Report 視覺化（training curve / confusion matrix / 還原樣例）
-uv run python -m dlcv_hw4.scripts.visualize --run-dir results/<timestamp>
+```bash
+uv run python -m dlcv_hw4.scripts.predict_npz --config configs/default.yaml --ckpt best.ckpt --out pred.npz
 ```
 
 ## Performance Snapshot
 
-| Model | Val PSNR (dB) |
-|---|---|
-| (填入最終結果) | |
+![performance snapshot](performance_snapshot.png)
